@@ -204,3 +204,5 @@ dialog::backdrop { background: rgba(10,15,14,.45); }
 .or { color: var(--muted); font-size: .85rem; margin-top: 10px; }
 .check-label { display: flex; gap: 8px; align-items: center; font-size: .92rem; }
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--brand); border-right-color: transparent; animation: spin .8s linear infinite; }
+.demo-exit { border: 0; cursor: pointer; font: 600 .72rem system-ui, sans-serif; }
+.demo-exit[hidden] { display: none; }
