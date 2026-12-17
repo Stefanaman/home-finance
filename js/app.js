@@ -273,7 +273,7 @@ function numberForm(item, person) {
     fields: [
       { name: 'person', label: 'Whose', type: 'segmented', options: [...PEOPLE, 'Joint'] },
       { name: 'label', label: 'What it is', required: true, placeholder: 'NI number' },
-      { name: 'value', label: 'Number', required: true },
+      { name: 'value', label: 'Number', help: 'Leave empty to keep a place for it.' },
       { name: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Expiry date, issue number…' },
     ],
     onSave: (v) => save(() => store.upsert('Numbers', { ...(item || {}), ...v })),
@@ -463,9 +463,9 @@ function pageRecords() {
           ${rows.length ? `<div class="list">${rows.map((n) => `
             <div class="item compact num-row">
               <button class="item-main plain" data-action="edit-number" data-id="${esc(n.id)}"><div class="item-title">${esc(n.label)}</div>${n.notes ? `<div class="item-notes">${esc(n.notes)}</div>` : ''}</button>
-              <code class="secret" data-secret="${esc(n.value)}">••••••</code>
+              ${String(n.value ?? '').trim() === '' ? '<span class="hint">Not added yet</span>' : `<code class="secret" data-secret="${esc(n.value)}">••••••</code>
               <button class="icon-btn" data-action="reveal" aria-label="Show">👁</button>
-              <button class="icon-btn" data-action="copy" data-value="${esc(n.value)}" aria-label="Copy">⧉</button>
+              <button class="icon-btn" data-action="copy" data-value="${esc(n.value)}" aria-label="Copy">⧉</button>`}
             </div>`).join('')}</div>` : `<p class="hint">No numbers for ${p} yet.</p>`}`;
       }).join('');
     }
