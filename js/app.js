@@ -576,6 +576,7 @@ function render() {
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === state.view));
   $('#signin-bar').hidden = !state.needsSignIn || store.demo;
   $('#demo-badge').hidden = !store.demo;
+  $('#demo-badge').style.display = store.demo ? '' : 'none';
   const page = { home: pageHome, bills: pageBills, money: pageMoney, records: pageRecords, options: pageSettings }[state.view];
   main.innerHTML = `<div class="page page-${state.view}">${page()}</div>`;
 }
