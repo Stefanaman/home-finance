@@ -674,7 +674,9 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('submit', async (ev) => {
   if (ev.target.id !== 'sheet-form') return;
   ev.preventDefault();
-  const id = sheetIdFrom(ev.target.elements.link.value);
+  const linkText = ev.target.elements.link.value.trim();
+  if (!linkText) return toast('First time? Press “Create a new data sheet” below.', 'bad');
+  const id = sheetIdFrom(linkText);
   if (!id) return toast('That does not look like a Google Sheets link.', 'bad');
   store.sheet.setId(id);
   state.phase = 'loading'; render();
