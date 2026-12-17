@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { store, auth, AuthError, TABS } from './store.js';
-import { compute, ordinal, evalCost, num, truthy, monthsBetween, ym, addressTotals, PEOPLE, FREQ } from './calc.js';
+import { compute, ordinal, evalCost, num, truthy, monthsBetween, ym, addressTotals, PEOPLE, FREQ, normSplit, normFreq } from './calc.js';
 import { sampleData } from './sample.js';
 import { lock } from './lock.js';
 
@@ -47,6 +47,10 @@ function setBusy(on) {
 function setData(data) {
   data.addresses = (data.addresses || []).map((a) => ({ ...a, dateIn: isoDate(a.dateIn), dateOut: isoDate(a.dateOut) }));
   data.checklist = (data.checklist || []).map((c) => ({ ...c, changed: truthy(c.changed) }));
+  data.bills = (data.bills || []).map((b) => ({ ...b, split: normSplit(b.split), frequency: normFreq(b.frequency), space: truthy(b.space) ? 'Yes' : 'No' }));
+  const cap = (v) => { const x = String(v ?? '').trim().toLowerCase(); return x === 'imogen' ? 'Imogen' : x === 'stefan' ? 'Stefan' : x; };
+  for (const k of ['outgoings', 'spaces', 'numbers']) data[k] = (data[k] || []).map((r) => ({ ...r, person: cap(r.person) || (k === 'numbers' ? 'Joint' : r.person) }));
+  for (const k of ['addresses', 'checklist']) data[k] = data[k].map((r) => ({ ...r, people: ['stefan', 'imogen'].includes(String(r.people).trim().toLowerCase()) ? cap(r.people) : 'Both' }));
   state.data = data;
   state.calc = compute(data);
 }

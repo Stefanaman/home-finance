@@ -69,3 +69,10 @@ test('address months', () => {
   assert.equal(monthsBetween('2022-10-10', '2023-10-10'), 12);
   assert.equal(monthsBetween('2022-10-10', '2023-10-09'), 11);
 });
+
+test('workbook values are understood', () => {
+  const share = 1 / 3;
+  assert.equal(billRow({ amount: 160, split: 'Yes' }, settings, share).imogen, 53);
+  assert.equal(billRow({ amount: 33, split: 'OR', imogenFixed: 20 }, settings, share).imogen, 20);
+  assert.equal(billRow({ amount: 120, frequency: 'Annual', split: '' }, settings, share).toPay, 10);
+});

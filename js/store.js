@@ -145,11 +145,15 @@ const sheetBackend = {
     const q = Object.keys(TABS).map((t) => 'ranges=' + enc(`${t}!A1:Z`)).join('&');
     const res = await gapi(`/${id}/values:batchGet?${q}&valueRenderOption=UNFORMATTED_VALUE`);
     const data = {};
+    const fixes = [];
     Object.keys(TABS).forEach((t, i) => {
       const objs = rowsToObjects(res.valueRanges[i].values, TABS[t]);
-      if (t === 'Settings') data.settings = settingsFromRows(objs);
-      else data[KEY[t]] = objs;
+      if (t === 'Settings') { data.settings = settingsFromRows(objs); return; }
+      // Rows pasted straight into the Sheet have no id yet: give them one so the app can edit them.
+      if (objs.some((o) => !o.id)) { objs.forEach((o) => { if (!o.id) o.id = newId(); }); fixes.push([t, objs]); }
+      data[KEY[t]] = objs;
     });
+    for (const [t, objs] of fixes) await this.writeTab(t, objs);
     return data;
   },
 

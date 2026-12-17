@@ -79,7 +79,22 @@ export function ratioText(settings) {
 
 export const FREQ = { monthly: 1, quarterly: 3, annual: 12 };
 
-export function billRow(bill, settings, shareI) {
+// Accepts the app's own values and the workbook's (blank = 50/50, Yes = by income, OR = fixed).
+export function normSplit(v) {
+  const x = String(v ?? '').trim().toLowerCase();
+  if (['income', 'yes', 'y', 'proportional', 'by income'].includes(x)) return 'income';
+  if (['fixed', 'or', 'override'].includes(x)) return 'fixed';
+  return 'equal';
+}
+export function normFreq(v) {
+  const x = String(v ?? '').trim().toLowerCase();
+  if (x.startsWith('q')) return 'quarterly';
+  if (x.startsWith('a') || x.startsWith('y')) return 'annual';
+  return 'monthly';
+}
+
+export function billRow(input, settings, shareI) {
+  const bill = { ...input, split: normSplit(input.split), frequency: normFreq(input.frequency) };
   const months = FREQ[bill.frequency] || 1;
   const monthly = num(bill.amount) / months;
   const toPay = ceilTo(monthly, num(settings.billRound, 5));

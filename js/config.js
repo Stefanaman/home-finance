@@ -2,5 +2,5 @@
 // Google only accepts sign-ins from the web addresses listed for it, and only for the test users you add.
 export const CONFIG = {
   clientId: '392905315412-oraopgjuq7e7psnf74q3bv90k7hl217a.apps.googleusercontent.com',
-  appVersion: '1.0.0',
+  appVersion: '1.0.1',
 };
