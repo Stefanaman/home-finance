@@ -28,7 +28,7 @@ const state = {
   phase: 'loading', error: '', busy: 0,
 };
 
-const ROUTES = ['home', 'bills', 'money', 'records', 'settings'];
+const ROUTES = ['home', 'bills', 'money', 'records', 'options'];
 
 function toast(msg, kind = '') {
   const t = $('#toast');
@@ -559,7 +559,7 @@ function screenError() {
 
 /* ---------------- render ---------------- */
 
-const TITLES = { home: 'Home', bills: 'Bills', money: 'Our money', records: 'Records', settings: 'Settings' };
+const TITLES = { home: 'Home', bills: 'Bills', money: 'Our money', records: 'Records', options: 'Settings' };
 
 function render() {
   const main = $('#main');
@@ -576,7 +576,7 @@ function render() {
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === state.view));
   $('#signin-bar').hidden = !state.needsSignIn || store.demo;
   $('#demo-badge').hidden = !store.demo;
-  const page = { home: pageHome, bills: pageBills, money: pageMoney, records: pageRecords, settings: pageSettings }[state.view];
+  const page = { home: pageHome, bills: pageBills, money: pageMoney, records: pageRecords, options: pageSettings }[state.view];
   main.innerHTML = `<div class="page page-${state.view}">${page()}</div>`;
 }
 
@@ -698,9 +698,10 @@ document.addEventListener('visibilitychange', () => {
     history.replaceState(null, '', location.pathname + location.hash);
   }
   if (params.get('demo') === '1') { store.setDemo(true); if (!store.demoBackend.read()) store.demoBackend.seed(sampleData()); history.replaceState(null, '', location.pathname + location.hash); }
+  if (store.demo && !store.demoBackend.read()) store.demoBackend.seed(sampleData());
   route();
   await lock.gate();
   await loadAll();
   route();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* not allowed here */ } }
 })();
