@@ -3,6 +3,7 @@
 import { DEFAULT_SETTINGS, newId } from './store.js';
 
 export function sampleData() {
+  const soon = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
   const r = (o) => ({ id: newId(), ...o });
   return {
     settings: { ...DEFAULT_SETTINGS, incomeStefan: 4000, incomeImogen: 2000, payDayStefan: 28, payDayImogen: 20, sharedSpace: 300, calcAmount: 500 },
@@ -10,7 +11,7 @@ export function sampleData() {
       r({ name: 'Rent', supplier: 'Letting Co', owner: 'Joint', amount: 1200, frequency: 'monthly', dueDay: 1, split: 'income', space: 'No', notes: '' }),
       r({ name: 'Gas and electric', supplier: 'Energy Co', owner: 'Joint', amount: 112, frequency: 'monthly', dueDay: 7, split: 'equal', space: 'Yes', notes: 'Paid using Bills virtual card' }),
       r({ name: 'Council tax', supplier: 'Town Council', owner: 'Stefan', amount: 160, frequency: 'monthly', dueDay: 15, split: 'income', space: 'Yes', notes: '' }),
-      r({ name: 'Broadband', supplier: 'Net Co', owner: 'Imogen', amount: 33, frequency: 'monthly', dueDay: 22, split: 'fixed', imogenFixed: 20, space: 'Yes', notes: 'Ending Oct, TBC' }),
+      r({ name: 'Broadband', supplier: 'Net Co', owner: 'Imogen', amount: 33, frequency: 'monthly', dueDay: 22, split: 'fixed', imogenFixed: 20, space: 'Yes', notes: '', endDate: soon }),
       r({ name: 'TV licence', supplier: 'TV Licensing', owner: 'Joint', amount: 169.5, frequency: 'annual', dueDay: 1, dueMonth: 4, split: 'equal', space: 'Yes', notes: '' }),
       r({ name: 'Water', supplier: 'Water Co', owner: 'Joint', amount: 120, frequency: 'quarterly', dueDay: 10, split: 'equal', space: 'Yes', notes: '' }),
     ],
