@@ -43,8 +43,20 @@ GitHub Pages is free only for public repositories. The repository holds code onl
 
 Then, on each device, **Settings → Fingerprint lock** turns on the fingerprint, face or Windows Hello check when the app opens.
 
+## 5. Connect the documents folder (about 5 minutes)
+
+The Documents section needs one more Google switch. Do this once, signed in as the account that owns the Google Cloud project.
+
+1. Open <https://console.cloud.google.com/apis/library/drive.googleapis.com>, check the project at the top is `Home finance`, and press **Enable** (the Google Drive API).
+2. In **Google Auth Platform → Data access → Add or remove scopes**, tick **…/auth/drive.readonly** and **…/auth/drive.file**, press **Update**, then **Save**. Leave the publishing status as **Testing**.
+3. In the app, go to **Records → Documents → Connect Google Drive**. Google asks for approval again: tick every box.
+4. Paste the link to your documents folder, or type its name and pick it.
+5. On the other phone, open **Records → Documents → Connect Google Drive**. The folder is already known. That Google account needs to be an **Editor** of the folder to add scans.
+
+What this allows: the app can read any file in your Drive, and can add files. Google only lets it change or delete files it added itself. The app only ever looks in the folder you choose.
+
 ## Good to know
 
 - Google sign-in lasts an hour at a time. When it runs out the app keeps showing your figures and a **Sign in** bar; one tap renews it.
-- Important numbers are never saved on the device. They load from the sheet each time.
+- Important numbers and documents are never saved on the device. They load from Google each time.
 - You can open and edit the sheet directly. Keep the first row of each tab (the column names) as it is.

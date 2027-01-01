@@ -11,10 +11,12 @@ export const TABS = {
   Addresses: ['id', 'people', 'dateIn', 'dateOut', 'street', 'town', 'county', 'postcode', 'notes'],
   Checklist: ['id', 'people', 'company', 'changed', 'notes'],
   Numbers: ['id', 'person', 'label', 'value', 'notes'],
+  Documents: ['id', 'folder', 'title', 'people', 'provider', 'reference', 'numberId', 'amount', 'issued', 'expires', 'link', 'notes'],
+  Scans: ['id', 'document', 'page', 'label', 'version', 'fileId', 'fileName', 'mime', 'added'],
 };
 
 // Which key in the app's data object each tab fills.
-export const KEY = { Bills: 'bills', Outgoings: 'outgoings', Spaces: 'spaces', Addresses: 'addresses', Checklist: 'checklist', Numbers: 'numbers' };
+export const KEY = { Bills: 'bills', Outgoings: 'outgoings', Spaces: 'spaces', Addresses: 'addresses', Checklist: 'checklist', Numbers: 'numbers', Documents: 'documents', Scans: 'scans' };
 
 export const DEFAULT_SETTINGS = {
   incomeStefan: '', incomeImogen: '', payDayStefan: 28, payDayImogen: 28,
@@ -24,12 +26,14 @@ export const DEFAULT_SETTINGS = {
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const LS = {
-  token: 'hf-token', sheet: 'hf-sheet', cache: 'hf-cache', demo: 'hf-demo', demoOn: 'hf-demo-on',
+  token: 'hf-token', sheet: 'hf-sheet', cache: 'hf-cache', demo: 'hf-demo', demoOn: 'hf-demo-on', drive: 'hf-drive',
 };
 
 /* ---------------- Auth (Google Identity Services token flow) ---------------- */
 
-let tokenClient = null;
+const SHEETS = 'https://www.googleapis.com/auth/spreadsheets';
+// See every file in Drive, and add new ones. Google only lets the app change files it added itself.
+const DRIVE = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'];
 let pending = null;
 
 export const auth = {
@@ -41,37 +45,47 @@ export const auth = {
       return t && t.exp > Date.now() + 60_000 ? t.value : null;
     } catch { return null; }
   },
+  // Whether the current sign-in includes Drive. Google lets people untick it, so the answer comes from Google's reply.
+  hasDrive() {
+    try { const s = JSON.parse(localStorage.getItem(LS.token)).scope.split(' '); return !!auth.token() && DRIVE.every((d) => s.includes(d)); } catch { return false; }
+  },
   async ready() {
     for (let i = 0; i < 100 && !(window.google && google.accounts && google.accounts.oauth2); i++) {
       await new Promise((r) => setTimeout(r, 100));
     }
     if (!(window.google && google.accounts)) throw new Error('Google sign-in could not load. Check your connection.');
-    if (!tokenClient) {
-      tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: CONFIG.clientId,
-        scope: 'https://www.googleapis.com/auth/spreadsheets',
-        callback: (resp) => {
-          const p = pending; pending = null;
-          if (resp.error) return p && p.reject(new Error(resp.error_description || resp.error));
-          localStorage.setItem(LS.token, JSON.stringify({ value: resp.access_token, exp: Date.now() + (resp.expires_in - 30) * 1000 }));
-          p && p.resolve(resp.access_token);
-        },
-        error_callback: (err) => { const p = pending; pending = null; p && p.reject(new Error(err.message || err.type || 'Sign-in was closed')); },
-      });
-    }
+  },
+  client() {
+    return google.accounts.oauth2.initTokenClient({
+      client_id: CONFIG.clientId,
+      // Drive is only asked for once someone has chosen to connect it on this device.
+      scope: [SHEETS, ...(localStorage.getItem(LS.drive) ? DRIVE : [])].join(' '),
+      callback: (resp) => {
+        const p = pending; pending = null;
+        if (resp.error) return p && p.reject(new Error(resp.error_description || resp.error));
+        localStorage.setItem(LS.token, JSON.stringify({ value: resp.access_token, exp: Date.now() + (resp.expires_in - 30) * 1000, scope: resp.scope || '' }));
+        p && p.resolve(resp.access_token);
+      },
+      error_callback: (err) => { const p = pending; pending = null; p && p.reject(new Error(err.message || err.type || 'Sign-in was closed')); },
+    });
   },
   // Must be called from a tap, because it opens Google's sign-in pop-up.
   async signIn(prompt = '') {
     await auth.ready();
     return new Promise((resolve, reject) => {
       pending = { resolve, reject };
-      tokenClient.requestAccessToken({ prompt });
+      auth.client().requestAccessToken({ prompt });
     });
+  },
+  async connectDrive() {
+    localStorage.setItem(LS.drive, '1');
+    try { await auth.signIn(''); } catch (e) { localStorage.removeItem(LS.drive); throw e; }
+    if (!auth.hasDrive()) { localStorage.removeItem(LS.drive); throw new Error('Google did not give access to Drive. Try again and tick both Drive boxes.'); }
   },
   signOut() {
     const t = auth.token();
     if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {});
-    localStorage.removeItem(LS.token);
+    localStorage.removeItem(LS.token); localStorage.removeItem(LS.drive);
   },
   expire() { localStorage.removeItem(LS.token); },
 };
@@ -227,11 +241,11 @@ export const store = {
   demoBackend,
   setDemo(on) { this.demo = on; if (on) localStorage.setItem(LS.demoOn, '1'); else localStorage.removeItem(LS.demoOn); },
 
-  // Last loaded data, kept on this device so the app opens instantly. ID numbers are never cached.
+  // Last loaded data, kept on this device so the app opens instantly. ID numbers and documents are never cached.
   cached() { try { return JSON.parse(localStorage.getItem(LS.cache)) || null; } catch { return null; } },
   saveCache(data) {
     if (this.demo) return;
-    const { numbers, ...rest } = data;
+    const { numbers, documents, scans, ...rest } = data;
     localStorage.setItem(LS.cache, JSON.stringify(rest));
   },
   clearCache() { localStorage.removeItem(LS.cache); },
@@ -247,6 +261,12 @@ export const store = {
     await this.backend.writeTab(tab, rows);
     return rows;
   },
+  async addRows(tab, items) {
+    const rows = [...await this.backend.readTab(tab), ...items];
+    await this.backend.writeTab(tab, rows);
+    return rows;
+  },
+  async removeWhere(tab, match) { await this.backend.writeTab(tab, (await this.backend.readTab(tab)).filter((r) => !match(r))); },
   async remove(tab, id) {
     const rows = (await this.backend.readTab(tab)).filter((r) => String(r.id) !== String(id));
     await this.backend.writeTab(tab, rows);

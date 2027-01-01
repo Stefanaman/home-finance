@@ -1,7 +1,8 @@
 // Keeps the app's own files on the device so it opens quickly and offline.
 // Data always comes from Google Sheets; nothing from Google is cached here.
-const CACHE = 'hf-v1.1.2';
+const CACHE = 'hf-v1.2.0';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/logos.js', 'js/store.js', 'js/config.js', 'js/sample.js', 'js/lock.js', 'js/update.js',
+  'js/docs.js', 'js/docs-data.js', 'js/drive.js', 'js/drive-demo.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

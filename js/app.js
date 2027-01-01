@@ -4,6 +4,8 @@ import { compute, ordinal, evalCost, num, truthy, monthsBetween, ym, addressTota
 import { logoUrl, initials, shrinkPicture, isPicture, domainOf } from './logos.js';
 import { sampleData } from './sample.js';
 import { lock } from './lock.js';
+import { makeDocs } from './docs.js';
+import { sampleDocuments } from './drive-demo.js';
 import { checkForUpdate, justUpdated } from './update.js';
 
 /* ---------------- helpers ---------------- */
@@ -20,7 +22,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const fmtDate = (iso) => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const state = {
   data: null, calc: null, numbersLoaded: false,
-  view: 'home',
+  view: 'home', recTab: 'documents', folder: '',
   me: localStorage.getItem('hf-me') || '', // whose device this is: asked once after sign-in
   person: localStorage.getItem('hf-me') || PEOPLE[0], // whose tab is open
   phase: 'loading', error: '', busy: 0,
@@ -29,10 +31,12 @@ const state = {
 const ROUTES = ['home', 'bills', 'money', 'records', 'options'];
 
 function toast(msg, kind = '') {
-  const t = $('#toast');
+  // A pop-up covers the rest of the page, so the message goes inside it while one is open.
+  const t = toast.el ||= $('#toast'), dlg = $('#dialog');
+  (dlg.open ? dlg : document.body).append(t);
   t.textContent = msg; t.className = 'toast show ' + kind;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.className = 'toast'; }, 3200);
+  toast.timer = setTimeout(() => { t.className = 'toast'; document.body.append(t); }, 3200);
 }
 
 function setBusy(on) {
@@ -50,6 +54,8 @@ function setData(data) {
   const cap = (v) => { const x = String(v ?? '').trim().toLowerCase(); return x === 'imogen' ? 'Imogen' : x === 'stefan' ? 'Stefan' : x; };
   for (const k of ['outgoings', 'spaces', 'numbers']) data[k] = (data[k] || []).map((r) => ({ ...r, person: cap(r.person) || (k === 'numbers' ? 'Joint' : r.person) }));
   for (const k of ['addresses', 'checklist']) data[k] = data[k].map((r) => ({ ...r, people: ['stefan', 'imogen'].includes(String(r.people).trim().toLowerCase()) ? cap(r.people) : 'Both' }));
+  data.documents = (data.documents || []).map((d) => ({ ...d, people: ['Stefan', 'Imogen'].includes(cap(d.people)) ? cap(d.people) : 'Both', issued: isoDate(d.issued), expires: isoDate(d.expires) }));
+  data.scans = (data.scans || []).map((s) => ({ ...s, page: num(s.page, 1), version: num(s.version, 1) }));
   state.data = data;
   state.calc = compute(data);
 }
@@ -59,7 +65,7 @@ async function loadAll() {
     if (!auth.configured()) { state.phase = 'unconfigured'; return render(); }
     if (!store.sheet.id()) { state.phase = auth.token() ? 'nosheet' : 'signedout'; return render(); }
     const cached = store.cached();
-    if (cached && !state.data) { setData({ ...cached, numbers: [] }); state.phase = 'ready'; render(); }
+    if (cached && !state.data) { setData({ ...cached, numbers: [], documents: [], scans: [] }); state.phase = 'ready'; render(); }
     if (!auth.token()) { state.phase = cached ? 'ready' : 'signedout'; state.needsSignIn = true; return render(); }
   }
   try {
@@ -109,7 +115,7 @@ async function signIn() {
 
 /* ---------------- pop-up form ---------------- */
 
-// fields: [{ name, label, type: text|number|money|select|toggle|date|textarea|day|cost|picture, options, help, required, show(values) }]
+// fields: [{ name, label, type: text|number|money|select|toggle|date|textarea|day|cost|picture|html, options, help, required, show(values) }]
 function openForm({ title, fields, values = {}, onSave, onDelete, deleteLabel = 'Delete' }) {
   const dlg = $('#dialog');
   const v = { ...values };
@@ -142,6 +148,7 @@ function openForm({ title, fields, values = {}, onSave, onDelete, deleteLabel = 
         input = `<div class="picture"><input type="hidden" name="${f.name}" value="${esc(val)}"><img alt="" hidden>
           <label class="btn small">Choose a picture<input type="file" accept="image/*" id="${id}" data-picture="${f.name}"></label>
           <button type="button" class="btn small ghost" data-picture-clear="${f.name}">Remove</button></div>`; break;
+      case 'html': input = f.html; break;
       case 'cost':
         input = `<div class="prefix"><span>£</span><input id="${id}" name="${f.name}" type="text" inputmode="text" value="${esc(val)}" placeholder="80 or 2*8*3" ${f.required ? 'required' : ''}></div><div class="hint" data-cost-for="${id}"></div>`; break;
       default:
@@ -538,10 +545,15 @@ function pageRecords() {
     </div>`).join('')}</div>
     <div class="row-actions"><button class="btn small ghost" data-action="untick-all">Untick these for a new move</button></div>` : empty('List the companies to tell when you move.', 'add-check', 'Add a company');
 
+  const tabs = {
+    documents: ['Documents', () => docs.section()],
+    numbers: ['Numbers', () => head('Important numbers', 'add-number') + numbers],
+    addresses: ['Addresses', () => head('Address history', 'add-address') + addresses],
+    moving: ['Moving', () => head('Moving checklist', 'add-check') + moving],
+  };
   return `${personSwitch(p)}
-    ${head('Important numbers', 'add-number')}${numbers}
-    ${head('Address history', 'add-address')}${addresses}
-    ${head('Moving checklist', 'add-check')}${moving}`;
+    <div class="rec-tabs" role="tablist" aria-label="Records">${Object.entries(tabs).map(([k, [label]]) => `<button role="tab" aria-selected="${k === state.recTab}" class="${k === state.recTab ? 'on' : ''}" data-action="rec-tab" data-value="${k}">${label}</button>`).join('')}</div>
+    ${tabs[state.recTab][1]()}`;
 }
 
 function pageSettings() {
@@ -567,6 +579,7 @@ function pageSettings() {
       <div class="field"><label>Who uses it</label>${personSwitch(state.me, PEOPLE, 'set-me')}<p class="hint">My money and Records open on this person, and Home shows their figures.</p></div>
       <div class="field row"><label for="lock-toggle">Fingerprint lock</label><label class="switch"><input type="checkbox" id="lock-toggle" data-action="lock-toggle" ${lock.enabled() ? 'checked' : ''} ${lock.supported ? '' : 'disabled'}><span></span></label></div>
       <p class="hint">${lock.supported ? 'Asks for your fingerprint, face or Windows Hello PIN each time the app opens on this device.' : 'This device or browser does not offer a fingerprint check.'}</p>`)}
+    ${docs.settingsCard()}
     ${store.demo ? card('Demo mode', `<p>You are trying the app with made-up data kept only in this browser.</p>
         <button class="btn small" data-action="demo-reset">Reset example data</button>
         <button class="btn small primary" data-action="demo-exit">Leave demo</button>`) :
@@ -639,8 +652,11 @@ function render() {
 }
 
 function route() {
-  const v = location.hash.replace('#', '');
+  // A folder in Records has its own address (#records-<Drive folder id>), so the phone's Back button leaves it.
+  const [, v, sub] = /^#?([a-z]*)-?(.*)$/.exec(location.hash) || [];
   const next = ROUTES.includes(v) ? v : 'home';
+  state.folder = next === 'records' ? sub : '';
+  if (state.folder) state.recTab = 'documents';
   if (next !== state.view && state.me) state.person = state.me; // each page opens on your own tab
   state.view = next;
   render();
@@ -654,7 +670,12 @@ function route() {
 
 const byId = (list, id) => (state.data[list] || []).find((x) => String(x.id) === String(id));
 
+const docs = makeDocs({ esc, gbp, fmtDate, toast, openForm, state, save, empty, card, line, handleError, render: () => render() });
+const demoData = () => { const { docFolder, ...rows } = sampleDocuments(), d = sampleData(); return { ...d, ...rows, settings: { ...d.settings, docFolder } }; };
+
 const actions = {
+  ...docs.actions,
+  'rec-tab': (el) => { state.recTab = el.dataset.value; if (state.folder) location.hash = '#records'; else render(); },
   'sign-in': signIn,
   retry: loadAll,
   'add-bill': () => billForm(null),
@@ -697,14 +718,14 @@ const actions = {
     } catch (e) { el.checked = false; toast(e.message || 'Could not set up the lock', 'bad'); }
   },
   'demo-start': () => {
-    store.setDemo(true);
-    if (!store.demoBackend.read()) store.demoBackend.seed(sampleData());
+    store.setDemo(true); docs.forget();
+    if (!store.demoBackend.read()) store.demoBackend.seed(demoData());
     state.data = null; state.phase = 'loading'; loadAll();
   },
-  'demo-reset': () => { store.demoBackend.seed(sampleData()); loadAll(); toast('Example data reset'); },
-  'demo-exit': () => { store.setDemo(false); state.data = null; state.phase = 'loading'; location.hash = '#home'; loadAll(); },
-  'sign-out': () => { auth.signOut(); store.clearCache(); localStorage.removeItem('hf-me'); state.me = ''; state.data = null; state.numbersLoaded = false; state.phase = auth.configured() ? 'signedout' : 'unconfigured'; render(); },
-  'change-sheet': () => { store.sheet.clearId(); store.clearCache(); state.data = null; state.phase = auth.token() ? 'nosheet' : 'signedout'; render(); },
+  'demo-reset': () => { store.demoBackend.seed(demoData()); loadAll(); toast('Example data reset'); },
+  'demo-exit': () => { docs.forget(); store.setDemo(false); state.data = null; state.phase = 'loading'; location.hash = '#home'; loadAll(); },
+  'sign-out': () => { auth.signOut(); docs.forget(); store.clearCache(); localStorage.removeItem('hf-me'); state.me = ''; state.data = null; state.numbersLoaded = false; state.phase = auth.configured() ? 'signedout' : 'unconfigured'; render(); },
+  'change-sheet': () => { docs.forget(); store.sheet.clearId(); store.clearCache(); state.data = null; state.phase = auth.token() ? 'nosheet' : 'signedout'; render(); },
   'create-sheet': async (el) => {
     el.disabled = true; el.textContent = 'Creating…';
     try {
@@ -796,8 +817,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     store.setDemo(false);
     history.replaceState(null, '', location.pathname + location.hash);
   }
-  if (params.get('demo') === '1') { store.setDemo(true); if (!store.demoBackend.read()) store.demoBackend.seed(sampleData()); history.replaceState(null, '', location.pathname + location.hash); }
-  if (store.demo && !store.demoBackend.read()) store.demoBackend.seed(sampleData());
+  if (params.get('demo') === '1') { store.setDemo(true); if (!store.demoBackend.read()) store.demoBackend.seed(demoData()); history.replaceState(null, '', location.pathname + location.hash); }
+  if (store.demo && !store.demoBackend.read()) store.demoBackend.seed(demoData());
   route();
   await lock.gate();
   await loadAll();
