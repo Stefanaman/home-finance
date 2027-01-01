@@ -33,6 +33,7 @@ let tokenClient = null;
 let pending = null;
 
 export const auth = {
+  signingIn: () => !!pending,
   configured: () => !!CONFIG.clientId && !CONFIG.clientId.startsWith('PASTE'),
   token() {
     try {
