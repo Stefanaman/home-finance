@@ -5,8 +5,8 @@ import { CONFIG } from './config.js';
 
 export const TABS = {
   Settings: ['key', 'value'],
-  Bills: ['id', 'name', 'supplier', 'owner', 'amount', 'frequency', 'dueDay', 'dueMonth', 'split', 'imogenFixed', 'space', 'notes'],
-  Outgoings: ['id', 'person', 'name', 'amount', 'notes'],
+  Bills: ['id', 'name', 'supplier', 'owner', 'amount', 'frequency', 'dueDay', 'dueMonth', 'split', 'imogenFixed', 'space', 'notes', 'endDate', 'website', 'logo'],
+  Outgoings: ['id', 'person', 'name', 'amount', 'notes', 'endDate'],
   Spaces: ['id', 'person', 'name', 'cost', 'topUp', 'notes'],
   Addresses: ['id', 'people', 'dateIn', 'dateOut', 'street', 'town', 'county', 'postcode', 'notes'],
   Checklist: ['id', 'people', 'company', 'changed', 'notes'],
@@ -110,7 +110,9 @@ function rowsToObjects(values, cols) {
   });
 }
 
-function objectsToRows(objs, cols) {
+// Columns this version does not know (added by hand, or by a newer version) are kept after the known ones.
+function objectsToRows(objs, known) {
+  const cols = [...known, ...new Set(objs.flatMap(Object.keys).filter((k) => k && !known.includes(k)))];
   return [cols, ...objs.map((o) => cols.map((c) => (o[c] === undefined || o[c] === null ? '' : o[c])))];
 }
 
@@ -154,7 +156,19 @@ const sheetBackend = {
       data[KEY[t]] = objs;
     });
     for (const [t, objs] of fixes) await this.writeTab(t, objs);
+    await this.addMissingHeadings(id, res.valueRanges, fixes.map(([t]) => t)).catch((e) => { if (e instanceof AuthError) throw e; console.warn(e); });
     return data;
+  },
+
+  // Sheets made by an earlier version lack the newer columns: add their headings on the right, leaving every row alone.
+  async addMissingHeadings(id, ranges, alreadyWritten) {
+    const data = Object.keys(TABS).flatMap((t, i) => {
+      const header = ((ranges[i].values || [])[0] || []).map(String);
+      const missing = TABS[t].filter((c) => !header.includes(c));
+      if (!header.length || !missing.length || alreadyWritten.includes(t)) return [];
+      return [{ range: `${t}!A1`, values: [[...header, ...missing]] }];
+    });
+    if (data.length) await gapi(`/${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data }) });
   },
 
   async readTab(tab) {

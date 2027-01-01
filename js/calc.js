@@ -93,6 +93,24 @@ export function normFreq(v) {
   return 'monthly';
 }
 
+// Dates may be typed in the app (YYYY-MM-DD) or straight into the Sheet (a serial number, or DD/MM/YYYY as text).
+export function isoDate(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+  const uk = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(String(v).trim());
+  if (uk) return `${uk[3]}-${uk[2].padStart(2, '0')}-${uk[1].padStart(2, '0')}`;
+  return String(v).trim().slice(0, 10);
+}
+
+const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// The end date is the last day something is paid, so it still counts on that day.
+// Text that is not a date never ends anything.
+export function hasEnded(row, today = new Date()) {
+  const end = isoDate(row.endDate);
+  return /^\d{4}-\d{2}-\d{2}$/.test(end) && end < localIso(today);
+}
+
 export function billRow(input, settings, shareI) {
   const bill = { ...input, split: normSplit(input.split), frequency: normFreq(input.frequency) };
   const months = FREQ[bill.frequency] || 1;
@@ -106,11 +124,13 @@ export function billRow(input, settings, shareI) {
   return { ...bill, monthly, toPay, imogen, stefan: toPay - imogen };
 }
 
-export function compute(data) {
+export function compute(data, today = new Date()) {
   const st = data.settings || {};
   const shareI = shareOfImogen(st);
-  const bills = (data.bills || []).map((b) => billRow(b, st, shareI))
+  const allBills = (data.bills || []).map((b) => billRow(b, st, shareI))
     .sort((a, b) => num(a.dueDay, 99) - num(b.dueDay, 99) || String(a.name).localeCompare(b.name));
+  const bills = allBills.filter((b) => !hasEnded(b, today));
+  const endedBills = allBills.filter((b) => hasEnded(b, today));
   const sum = (arr, k) => arr.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   const billTotals = {
     raw: sum(bills, 'monthly'),
@@ -137,7 +157,9 @@ export function compute(data) {
     const payDay = num(st['payDay' + p], 28) || 28;
     const soDay = wrapDay(payDay + 1);
     const spaceDay = wrapDay(soDay + 3);
-    const outgoings = (data.outgoings || []).filter((o) => o.person === p);
+    const mine = (data.outgoings || []).filter((o) => o.person === p);
+    const outgoings = mine.filter((o) => !hasEnded(o, today));
+    const endedOutgoings = mine.filter((o) => hasEnded(o, today));
     const spaces = (data.spaces || []).filter((s) => s.person === p).map((s) => {
       const cost = evalCost(s.cost);
       return { ...s, costValue: cost, roundup: Number.isFinite(cost) ? ceilTo(cost, spaceStep) : 0 };
@@ -147,7 +169,7 @@ export function compute(data) {
     const billsShare = jointSO[key];
     const totalOut = billsShare + shared + fixedTotal + spendTotal;
     people[p] = {
-      income, payDay, soDay, spaceDay, outgoings, spaces,
+      income, payDay, soDay, spaceDay, outgoings, endedOutgoings, spaces,
       billsShare, shared, fixedTotal, spendTotal, totalOut,
       remaining: income - totalOut,
     };
@@ -156,7 +178,7 @@ export function compute(data) {
   const calc = num(st.calcAmount);
   const calculator = { amount: calc, imogen: round2(calc * shareI), stefan: round2(calc - round2(calc * shareI)) };
 
-  return { shareI, ratio: ratioText(st), bills, billTotals, jointSO, people, calculator };
+  return { shareI, ratio: ratioText(st), bills, endedBills, billTotals, jointSO, people, calculator };
 }
 
 export const isBuffer = (s) => /^other\b/i.test(String(s.name || '')) ? 1 : 0;

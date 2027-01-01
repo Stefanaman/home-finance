@@ -1,7 +1,8 @@
 // Run with: node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compute, evalCost, ceilTo, floorTo, wrapDay, ratioText, billRow, monthsBetween, ordinal } from '../js/calc.js';
+import { compute, evalCost, ceilTo, floorTo, wrapDay, ratioText, billRow, monthsBetween, ordinal, hasEnded, isoDate } from '../js/calc.js';
+import { knownDomain, domainOf, logoUrl } from '../js/logos.js';
 
 const settings = { incomeStefan: 4000, incomeImogen: 2000, payDayStefan: 28, payDayImogen: 20, ratioOverride: '', sharedSpace: 300, billRound: 5, soRound: 10, spaceRound: 5, ratioRound: 10 };
 
@@ -75,4 +76,35 @@ test('workbook values are understood', () => {
   assert.equal(billRow({ amount: 160, split: 'Yes' }, settings, share).imogen, 53);
   assert.equal(billRow({ amount: 33, split: 'OR', imogenFixed: 20 }, settings, share).imogen, 20);
   assert.equal(billRow({ amount: 120, frequency: 'Annual', split: '' }, settings, share).toPay, 10);
+});
+
+test('end dates', () => {
+  const today = new Date(2027, 5, 30, 12);
+  assert.equal(hasEnded({ endDate: '2027-06-30' }, today), false); // still counts on its last day
+  assert.equal(hasEnded({ endDate: '2027-06-29' }, today), true);
+  assert.equal(hasEnded({ endDate: '' }, today), false);
+  assert.equal(hasEnded({}, today), false); // rows from a sheet without the column
+  assert.equal(hasEnded({ endDate: 'Oct, TBC' }, today), false);
+  assert.equal(isoDate('1/6/2027'), '2027-06-01');
+  assert.equal(isoDate(46539), '2027-06-01'); // a real date cell in Sheets
+  const c = compute({
+    settings,
+    bills: [{ name: 'A', amount: 100, endDate: '2027-06-29' }, { name: 'B', amount: 50, endDate: '2027-07-01' }],
+    outgoings: [{ person: 'Stefan', amount: 45, endDate: '2027-01-01' }, { person: 'Stefan', amount: 10 }],
+  }, today);
+  assert.equal(c.billTotals.toPay, 50);
+  assert.deepEqual(c.endedBills.map((b) => b.name), ['A']);
+  assert.equal(c.people.Stefan.fixedTotal, 10);
+  assert.equal(c.people.Stefan.endedOutgoings.length, 1);
+});
+
+test('supplier logos', () => {
+  assert.equal(knownDomain('Tesco Mobile Ltd'), 'tescomobile.com');
+  assert.equal(knownDomain('Sainsbury’s'), 'about.sainsburys.co.uk');
+  assert.equal(knownDomain('E.ON Next'), 'eonnext.com');
+  assert.equal(knownDomain('Green Fees Ltd'), ''); // "ee" only matches as a whole word
+  assert.equal(domainOf('https://www.example.co.uk/login?x=1'), 'example.co.uk');
+  assert.equal(domainOf('not a site'), '');
+  assert.match(logoUrl({ supplier: 'Town Council', website: 'example.gov.uk' }), /domain=example\.gov\.uk/);
+  assert.equal(logoUrl({ supplier: 'Town Council', logo: 'javascript:alert(1)' }), '');
 });
