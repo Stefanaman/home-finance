@@ -108,3 +108,14 @@ test('supplier logos', () => {
   assert.match(logoUrl({ supplier: 'Town Council', website: 'example.gov.uk' }), /domain=example\.gov\.uk/);
   assert.equal(logoUrl({ supplier: 'Town Council', logo: 'javascript:alert(1)' }), '');
 });
+
+test('short names, councils and car makers', () => {
+  for (const [name, site] of [
+    ['Anglian', 'anglianwater.co.uk'], ['Thames', 'thameswater.co.uk'], ['Toyota', 'toyota.co.uk'],
+    ['West Suffolk', 'westsuffolk.gov.uk'], ['Leeds City Council', 'leeds.gov.uk'], ['City of York Council', 'york.gov.uk'],
+    ['London Borough of Camden', 'camden.gov.uk'], ['Oxford Council Tax', 'oxford.gov.uk'],
+  ]) assert.equal(knownDomain(name), site, name);
+  assert.equal(knownDomain('Thames Valley Gardening'), ''); // short water company names must be the whole name
+  assert.equal(knownDomain('York Plumbing'), '');
+  assert.match(logoUrl({ supplier: 'Someone else', name: 'Toyota' }), /toyota/); // the bill name is the second choice
+});
