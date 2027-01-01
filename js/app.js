@@ -4,6 +4,7 @@ import { compute, ordinal, evalCost, num, truthy, monthsBetween, ym, addressTota
 import { logoUrl, initials, shrinkPicture, isPicture, domainOf } from './logos.js';
 import { sampleData } from './sample.js';
 import { lock } from './lock.js';
+import { checkForUpdate, justUpdated } from './update.js';
 
 /* ---------------- helpers ---------------- */
 
@@ -779,6 +780,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.phase === 'ready' && (store.demo || auth.token()) && !$('#dialog').open) loadAll();
 });
 
+/* ---------------- updates ---------------- */
+
+// A new version waits for any of these to finish, so nothing typed or being saved is lost.
+const inUse = () => $('#dialog').open || state.busy > 0 || auth.signingIn() || document.body.classList.contains('locked')
+  || !!(document.activeElement && document.activeElement.matches('main input'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(inUse); });
+
 /* ---------------- start ---------------- */
 
 (async function start() {
@@ -794,5 +802,7 @@ document.addEventListener('visibilitychange', () => {
   await lock.gate();
   await loadAll();
   route();
+  if (justUpdated()) toast(`Updated to version ${CONFIG.appVersion}`, 'good');
+  checkForUpdate(inUse);
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* not allowed here */ } }
 })();
