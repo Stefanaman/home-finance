@@ -5,7 +5,7 @@
 const SUPPLIERS = `
 octopus energy|octopus=octopus.energy; british gas=britishgas.co.uk; edf energy|edf=edfenergy.com; e.on next|eon next|e.on|eon=eonnext.com
 ovo energy|ovo=ovoenergy.com; scottish power|scottishpower=scottishpower.co.uk; utilita=utilita.co.uk; utility warehouse=uw.co.uk
-so energy=so.energy; good energy=goodenergy.co.uk; ecotricity=ecotricity.co.uk; outfox the market|outfox energy=outfoxenergy.co.uk; sse=sse.co.uk
+so energy=so.energy; good energy=goodenergy.co.uk; ecotricity=ecotricity.co.uk; outfox the market|outfox energy=outfoxthemarket.co.uk; sse=sse.com
 thames water=thameswater.co.uk; affinity water=affinitywater.co.uk; south east water=southeastwater.co.uk; southern water=southernwater.co.uk
 severn trent=stwater.co.uk; anglian water=anglianwater.co.uk; united utilities=unitedutilities.com; yorkshire water=yorkshirewater.com
 wessex water=wessexwater.co.uk; south west water=southwestwater.co.uk; northumbrian water=nwl.co.uk; welsh water|dwr cymru=dwrcymru.com
@@ -19,13 +19,13 @@ spotify=spotify.com; apple=apple.com; youtube=youtube.com; google=google.com; mi
 playstation=playstation.com; nintendo=nintendo.com; xbox=xbox.com
 aviva=aviva.com; admiral=admiral.com; direct line=directline.com; churchill=churchill.com; axa=axa.co.uk; lv insurance|lv=lv.com; more than=morethan.com
 hastings direct|hastings=hastingsdirect.com; legal & general|legal and general=legalandgeneral.com; homeprotect=homeprotect.co.uk; hiscox=hiscox.co.uk
-saga=saga.co.uk; petplan=petplan.co.uk; many pets|manypets|bought by many=manypets.com; vitality=vitality.co.uk; bupa=bupa.co.uk; rac=rac.co.uk
+saga=saga.co.uk; petplan=petplan.co.uk; many pets|manypets|bought by many=manypets.com; vitality=vitality.co.uk; bupa=bupa.com; rac=rac.co.uk
 the aa|aa=theaa.com; green flag=greenflag.com; homeserve=homeserve.co.uk; nfu mutual=nfumutual.co.uk; royal london=royallondon.com; zurich=zurich.co.uk
 nationwide=nationwide.co.uk; natwest=natwest.com; barclays|barclaycard=barclays.co.uk; hsbc=hsbc.co.uk; lloyds=lloydsbank.com; halifax=halifax.co.uk
 santander=santander.co.uk; starling=starlingbank.com; monzo=monzo.com; first direct=firstdirect.com; tsb=tsb.co.uk; american express|amex=americanexpress.com
 pure gym|puregym=puregym.com; the gym group|the gym=thegymgroup.com; david lloyd=davidlloyd.co.uk; nuffield health=nuffieldhealth.com
 national trust=nationaltrust.org.uk; english heritage=english-heritage.org.uk; rspb=rspb.org.uk; hello fresh|hellofresh=hellofresh.co.uk; gousto=gousto.co.uk
-tesco=tesco.com; sainsbury's|sainsburys=sainsburys.co.uk; ocado=ocado.com; waitrose=waitrose.com; dvla=gov.uk; hmrc=gov.uk
+tesco=tesco.com; sainsbury's|sainsburys=about.sainsburys.co.uk; ocado=ocado.com; waitrose=waitrose.com; dvla=gov.uk; hmrc=gov.uk
 `;
 
 const norm = (v) => ' ' + String(v ?? '').toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9+]+/g, ' ').trim() + ' ';

@@ -100,7 +100,7 @@ test('end dates', () => {
 
 test('supplier logos', () => {
   assert.equal(knownDomain('Tesco Mobile Ltd'), 'tescomobile.com');
-  assert.equal(knownDomain('Sainsbury’s'), 'sainsburys.co.uk');
+  assert.equal(knownDomain('Sainsbury’s'), 'about.sainsburys.co.uk');
   assert.equal(knownDomain('E.ON Next'), 'eonnext.com');
   assert.equal(knownDomain('Green Fees Ltd'), ''); // "ee" only matches as a whole word
   assert.equal(domainOf('https://www.example.co.uk/login?x=1'), 'example.co.uk');
